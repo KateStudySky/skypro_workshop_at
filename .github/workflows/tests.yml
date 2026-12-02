@@ -1,29 +1,31 @@
+# tests.yml — автотесты + Allure-отчёт
+# PR: тесты блокируют мердж (через required checks в настройках ветки main).
+# Пуш в main после мерджа: отчёт публикуется на GitHub Pages.
+
 name: Tests
 
 on:
-  push:
-    branches: ['**']
   pull_request:
-    branches: [main]
+    branches: [main]      # тесты ДО мерджа — они и блокируют слияние
+  push:
+    branches: [main]      # тесты ПОСЛЕ мерджа — отсюда деплоится отчёт
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: write         # нужно, чтобы пушить отчёт в ветку gh-pages
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.12'
+          cache: pip
 
       - name: Install dependencies
         run: |
@@ -31,50 +33,39 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run tests
-        run: pytest
+        run: pytest                  # пути к тестам берутся из pytest.ini
+
+      # Далее всё с if: always() — отчёт нужен даже при падении тестов,
+      # иначе не понять, что сломалось.
 
       - name: Install Allure CLI
         if: always()
         run: |
           sudo apt-get update
-          sudo apt-get install -y default-jre
+          sudo apt-get install -y default-jre   # Allure требует Java
           npm install -g allure-commandline
 
       - name: Generate Allure report
         if: always()
         run: allure generate allure-files -o allure-report --clean
+        # allure-files — сюда pytest складывает результаты (см. pytest.ini),
+        # allure-report — готовый HTML из них
 
-      - name: Upload Allure report
+      - name: Upload Allure report as artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: allure-report
           path: allure-report
-          retention-days: 7
+          retention-days: 7        # артефакт живёт 7 дней, потом удаляется
 
       - name: Deploy Allure report to GitHub Pages
-        if: always() && github.ref == 'refs/heads/main'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # только при пуше в main и только если тесты зелёные:
+        # с PR-ветки деплоить нельзя, там недоверенный код
         uses: peaceiris/actions-gh-pages@v4
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}  # встроенный токен, не секрет из Secrets
           publish_branch: gh-pages
           publish_dir: allure-report
-          force_orphan: true
-
-  lint:
-    runs-on: ubuntu-24.04
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.14'
-
-      - name: Install flake8
-        run: pip install flake8~=7.1.2
-
-      - name: Run flake8
-        run: flake8 test/
+          force_orphan: true       # каждый деплой — свежая история ветки, без старых артефактов

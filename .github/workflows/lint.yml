@@ -1,0 +1,33 @@
+# lint.yml — быстрая проверка стиля кода (flake8)
+# Запускается на любой пуш и на PR: студент сразу видит проблемы со стилем.
+
+name: Lint
+
+on:
+  push:
+    branches: ['**']      # любой пуш — проверяем все ветки
+  pull_request:
+    branches: [main]      # и все PR в main
+  workflow_dispatch:      # можно запустить вручную кнопкой в Actions
+
+permissions:
+  contents: read          # только чтение репозитория, прав на запись не нужно
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5    # если зависло дольше 5 минут — считаем ошибкой
+
+    steps:
+      - uses: actions/checkout@v4       # скачиваем код из репозитория
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip                      # кэш pip: установка зависимостей быстрее
+
+      - name: Install flake8
+        run: pip install flake8~=7.1.2
+
+      - name: Run flake8
+        run: flake8 test/               # проверяем стиль тестов
