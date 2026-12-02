@@ -11,7 +11,7 @@ fake = Faker()
 @allure.title("Удаление задачи с несуществующим id")
 @allure.story("CRUD: Delete")
 @allure.severity(allure.severity_level.NORMAL)
-@pytest.marl.xfail
+@pytest.mark.xfail
 def test_delete_non_exist_task():
     with allure.step("Создать задачу"):
         body = {"title": fake.sentence(), "completed": False}
