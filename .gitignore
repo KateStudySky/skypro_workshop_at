@@ -6,6 +6,7 @@ __pycache__/
 # Allure
 allure-files/
 allure-report/
+allure-result*/
 
 # IDE
 .idea/
